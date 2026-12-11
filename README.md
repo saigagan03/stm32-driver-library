@@ -312,7 +312,7 @@ The demonstration verifies:
 - LED blinking
 - Backspace handling
 
-[Watch UART CLI Hardware Demonstration](docs/uart_cli/uart_cli_demo.mp4)
+[Watch UART CLI Hardware Demonstration](docs/uart_cli/uart_cli_demo)
 
 ## 6. Timer Driver
 
