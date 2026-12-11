@@ -302,6 +302,17 @@ The CLI allows the user to interact with the STM32 application through a serial 
 ```
 
 The CLI separates command reception, parsing, and execution from the underlying UART peripheral driver.
+### Hardware Demonstration
+
+The UART CLI was tested on the NUCLEO-F446RE using USART2 and PuTTY.
+
+The demonstration verifies:
+- Command parsing and execution
+- GPIO control through UART commands
+- LED blinking
+- Backspace handling
+
+[Watch UART CLI Hardware Demonstration](docs/uart_cli/uart_cli_demo.mp4)
 
 ## 6. Timer Driver
 
