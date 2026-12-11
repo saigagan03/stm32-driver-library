@@ -26,6 +26,9 @@
 #include"delay.h"
 #include"adc_driver.h"
 #include"spi_driver.h"
+#include"uart_cli.h"
+#include"math.h"
+#include"systick.h"
 
 
 
@@ -74,7 +77,11 @@ static void MX_GPIO_Init(void);
   */
 int main(void)
 {
+//	   int result = Add(10, 20);
 
+//	   printf("Result = %d\n", result);
+//
+//	   return 0;
   /* USER CODE BEGIN 1 */
 
   /* USER CODE END 1 */
@@ -112,16 +119,21 @@ int main(void)
   GPIO_Output_Init(GPIOA,GPIO_PIN_5);
   GPIO_Input_Init(GPIOC,GPIO_PIN_13,MY_GPIO_PULLUP);
   GPIO_Interrupt_Init(GPIOC,GPIO_PIN_13,GPIO_FALLING_EDGE);
-//  UART_Handle_t huart2;
-//  huart2.Instance=USART2;
-//  huart2.Init.Baudrate=115200;
-//  huart2.Init.Mode=UART_MODE_TX_RX;
-//  huart2.Init.Parity=UART_PARITY_NONE;
-//  huart2.Init.Stopbits=UART_STOPBITS_1;
-//  huart2.Init.Wordlength=UART_WORDLENGTH_8B;
-//  UART_Init(&huart2);
+  UART_Handle_t huart2;
+  huart2.Instance=USART2;
+  huart2.Init.Baudrate=115200;
+  huart2.Init.Mode=UART_MODE_TX_RX;
+  huart2.Init.Parity=UART_PARITY_NONE;
+  huart2.Init.Stopbits=UART_STOPBITS_1;
+  huart2.Init.Wordlength=UART_WORDLENGTH_8B;
+  huart2.Init.Oversampling=UART_OVERSAMPLING_16;
+  SysTick_Init();
+
+  UART_Init(&huart2);
+  UART_RX_Interrupt_Init(&huart2);
+  UART_TX_Interrupt_Init(&huart2);
 //    send string 1 time
-//  UART_SendString(&huart2,"Hello World My Name is E Sai Gagan\r\n");
+//  UART_SendString(&huart2,"Hello World My Name is E Sai Gagan\r\n",10);
 ////  receive char 1 time
 //  char c=UART_ReceiveChar(&huart2);
 //  UART_SendString(&huart2,"\r\nYou Typed: ");
@@ -170,27 +182,94 @@ int main(void)
 //  ADC_Start(&hadc1);
 //  uint16_t adc_value[1];
 //  ADC_Read(&hadc1,adc_value);
- uint8_t buffer[]={0x55, 0xAA, 0xA5};
+// uint8_t buffer[]={0x55, 0xAA, 0xA5};
+////
+//  SPI_Handle_t hspi1;
+//  hspi1.Instance=SPI1;
+//  hspi1.Init.Mode=SPI_MODE_MASTER;
+//  hspi1.Init.CPHA=SPI_CPHA_LOW;
+//  hspi1.Init.CPOL=SPI_CPOL_LOW;
+//  hspi1.Init.BaudRatePrescaler=SPI_BR_DIV8;
+//  hspi1.Init.BitOrder=SPI_LSBFIRST;
+//  hspi1.Init.NSS=SPI_SOFTWARE_NSS;
 //
-  SPI_Handle_t hspi1;
-  hspi1.Instance=SPI1;
-  hspi1.Init.Mode=SPI_MODE_MASTER;
-  hspi1.Init.CPHA=SPI_CPHA_LOW;
-  hspi1.Init.CPOL=SPI_CPOL_LOW;
-  hspi1.Init.BaudRatePrescaler=SPI_BR_DIV8;
-  hspi1.Init.BitOrder=SPI_LSBFIRST;
-  hspi1.Init.NSS=SPI_SOFTWARE_NSS;
-
-  SPI_Init(&hspi1);
+//  SPI_Init(&hspi1);
 //  SPI_Transmit(&hspi1,buffer,3);
 
 
 
+uint8_t message[]="STM32F446RE";
+  char received_data;
+
+//  UART_SendString(&huart2,"You Typed:",1000);
+//uint16_t bytes;
+// UART_Transmit_IT(&huart2,message,sizeof(message),&bytes);
+ uint16_t total_length=sizeof(message);
+ uint16_t total_queued;
+ uint16_t bytes_queued=0;
+// UART_Transmit_IT(&huart2,message,total_length,&bytes_queued);
+ total_queued=bytes_queued;
+ void UART_MyTxBufferAvailableCallback(UART_Handle_t* huart){
+
+		 uint16_t queued_now;
+		 if(total_queued>=total_length){
+			 huart2.TX_Buffer.uart_tx_all_data_queued=1;
+			 return;
+		 }
+		 UART_Status status=UART_Transmit_IT(&huart2,&message[total_queued],total_length-total_queued,&queued_now);
+		 total_queued=total_queued+queued_now;
+
+		 if(status==UART_BUFFER_FULL){
+			 return;
+		 }
+
+	 }
+// volatile uint8_t tx_complete_count = 0;
+void UART_My_TxCompletion(UART_Handle_t *huart){
+//	UART_SendString(&huart2,"Transmission Complete",1000);
+//	tx_complete_count++;
+}
 
 
+ UART_Register_Tx_BufferCallback(&huart2,UART_MyTxBufferAvailableCallback);
+ UART_Tx_Complete_Callback(&huart2,UART_My_TxCompletion);
+
+// UART_Transmit_IT(&huart2,"WORLD123");
   while (1)
   {
-	  SPI_Transmit(&hspi1,buffer,3);
+	  if(UART_GetTxBufferAvailability(&huart2)){
+		  if(huart2.TxBufferAvailableCallback!=NULL){
+		  			huart2.TxBufferAvailableCallback(&huart2);
+		  		}
+		  if ((!(huart2.Instance->CR1 & (1<<7)))&&(huart2.TX_Buffer.uart_tx_all_data_queued))
+		         {
+		             huart2.Instance->CR1 |=(1<<6);
+		         }
+
+	  }
+	  if(UART_GetTxComplete(&huart2)){
+		  if(huart2.TxCompleteCallback!=NULL){
+			  huart2.TxCompleteCallback(&huart2);
+		  }
+	  }
+	  if (UART_GetIdleStatus(&huart2))
+	  {
+//	      UART_SendString(&huart2, "\r\nIDLE DETECTED\r\n", 1000);
+	  }
+//	  if(UART_GetRxOverflowStatus(&huart2)){
+//		  UART_SendString(&huart2,"OVERFLOW",1000);
+//	  }
+	  if(UART_GetReceivedChar(&huart2,&received_data)==UART_OK){
+			  UART_SendChar(&huart2, received_data, 1000);
+			  CLI_ProcessChar(received_data,&huart2);
+		  }
+
+
+
+
+
+
+//	  SPI_Transmit(&hspi1,buffer,3);
 //	    UART_SendString(&huart2, "HELLO\r\n");
 //
 //	    for(volatile uint32_t i = 0; i < 500000; i++);
